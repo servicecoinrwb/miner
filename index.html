@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeBank Miner DApp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .btn-primary {
+            @apply bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200 w-full disabled:bg-gray-500 disabled:cursor-not-allowed;
+        }
+        .btn-danger {
+            @apply bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-200 w-full disabled:bg-gray-500 disabled:cursor-not-allowed;
+        }
+        .card {
+            @apply bg-gray-800 p-6 rounded-xl shadow-2xl border border-gray-700;
+        }
+        .input-field {
+            @apply w-full bg-gray-700 border border-gray-600 rounded-md py-2 px-3 text-white focus:outline-none focus:ring-2 focus:ring-blue-500;
+        }
+    </style>
+     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl mx-auto">
+        <div class="card space-y-6">
+            <!-- Header -->
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-white">Portfolio Token Miner</h1>
+                <p class="text-gray-400">Deposit ETH on Arbitrum to earn PFT tokens.</p>
+            </div>
+            
+            <!-- Connection Button & Status -->
+            <div class="flex flex-col items-center space-y-2">
+                <button id="connectButton" class="btn-primary max-w-xs">Connect Wallet</button>
+                <div id="connectionStatus" class="text-sm text-yellow-400 h-5"></div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div id="dappInterface" class="hidden space-y-8">
+                <!-- Wallet Info -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                    <div class="bg-gray-900/50 p-4 rounded-lg">
+                        <h3 class="text-gray-400 text-sm font-medium">Your Address</h3>
+                        <p id="userAddress" class="font-mono text-xs truncate" title="Your wallet address"></p>
+                    </div>
+                    <div class="bg-gray-900/50 p-4 rounded-lg">
+                        <h3 class="text-gray-400 text-sm font-medium">ETH Balance</h3>
+                        <p id="ethBalance" class="font-mono text-lg font-semibold">-</p>
+                    </div>
+                    <div class="bg-gray-900/50 p-4 rounded-lg">
+                        <h3 class="text-gray-400 text-sm font-medium">PFT Balance</h3>
+                        <p id="pftBalance" class="font-mono text-lg font-semibold">-</p>
+                    </div>
+                </div>
+
+                <!-- Miner Stats -->
+                <div class="border-t border-gray-700 pt-6">
+                     <h2 class="text-xl font-semibold text-center mb-4">Miner Statistics</h2>
+                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                        <div class="bg-gray-900/50 p-4 rounded-lg">
+                            <h3 class="text-gray-400 text-sm font-medium">Total ETH in Miner</h3>
+                            <p id="totalDeposits" class="font-mono text-lg font-semibold">-</p>
+                        </div>
+                        <div class="bg-gray-900/50 p-4 rounded-lg">
+                            <h3 class="text-gray-400 text-sm font-medium">Your ETH Deposit</h3>
+                            <p id="userDeposit" class="font-mono text-lg font-semibold">-</p>
+                        </div>
+                        <div class="bg-gray-900/50 p-4 rounded-lg">
+                            <h3 class="text-gray-400 text-sm font-medium">Your Pending PFT</h3>
+                            <p id="pendingRewards" class="font-mono text-lg font-semibold">-</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="border-t border-gray-700 pt-6 space-y-6">
+                    <h2 class="text-xl font-semibold text-center">Actions</h2>
+                    <!-- Deposit / Withdraw -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-3">
+                            <label for="depositAmount" class="font-medium">Deposit ETH</label>
+                            <input type="text" id="depositAmount" placeholder="e.g., 0.1" class="input-field">
+                            <button id="depositButton" class="btn-primary">Deposit</button>
+                        </div>
+                        <div class="space-y-3">
+                             <label for="withdrawAmount" class="font-medium">Withdraw ETH</label>
+                            <input type="text" id="withdrawAmount" placeholder="e.g., 0.1" class="input-field">
+                            <button id="withdrawButton" class="btn-primary">Withdraw</button>
+                        </div>
+                    </div>
+
+                    <!-- Claim / Emergency -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                         <div class="space-y-3">
+                            <label for="claimMinAmount" class="font-medium">Claim PFT Rewards</label>
+                            <input type="text" id="claimMinAmount" placeholder="Min PFT out (slippage)" class="input-field">
+                            <button id="claimButton" class="btn-primary">Claim Rewards</button>
+                        </div>
+                         <div class="space-y-3">
+                            <label class="font-medium text-red-400">Emergency Action</label>
+                            <p class="text-xs text-gray-400">Withdraw all ETH, forfeiting any pending rewards. Use only if needed.</p>
+                            <button id="emergencyButton" class="btn-danger">Emergency Withdraw</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Messages -->
+                <div id="statusMessage" class="text-center text-sm h-5 transition-opacity duration-300"></div>
+
+            </div>
+        </div>
+        <footer class="text-center mt-4">
+            <p class="text-xs text-gray-500">Miner Contract: <a href="https://arbiscan.io/address/0x685422E96E2e025F5901479aFE919aD05e603e8C" target="_blank" class="text-blue-400 hover:underline">0x685...3e8C</a></p>
+            <p class="text-xs text-gray-500">PFT Token: <a href="https://arbiscan.io/address/0xF905d94521C77508Ba66E50954c15462b9423a33" target="_blank" class="text-blue-400 hover:underline">0xF90...3a33</a></p>
+        </footer>
+    </div>
+
+<script>
+    const connectButton = document.getElementById('connectButton');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const dappInterface = document.getElementById('dappInterface');
+    const statusMessage = document.getElementById('statusMessage');
+
+    // DOM elements for data display
+    const userAddressEl = document.getElementById('userAddress');
+    const ethBalanceEl = document.getElementById('ethBalance');
+    const pftBalanceEl = document.getElementById('pftBalance');
+    const totalDepositsEl = document.getElementById('totalDeposits');
+    const userDepositEl = document.getElementById('userDeposit');
+    const pendingRewardsEl = document.getElementById('pendingRewards');
+    
+    // Action buttons and inputs
+    const depositButton = document.getElementById('depositButton');
+    const depositAmountInput = document.getElementById('depositAmount');
+    const withdrawButton = document.getElementById('withdrawButton');
+    const withdrawAmountInput = document.getElementById('withdrawAmount');
+    const claimButton = document.getElementById('claimButton');
+    const claimMinAmountInput = document.getElementById('claimMinAmount');
+    const emergencyButton = document.getElementById('emergencyButton');
+
+    // Contract details
+    const minerAddress = '0x685422E96E2e025F5901479aFE919aD05e603e8C';
+    const minerAbi = [{"inputs":[{"internalType":"address","name":"_portfolioTokenAddress","type":"address"},{"internalType":"address","name":"initialOwner","type":"address"}],"stateMutability":"nonpayable","type":"constructor"},{"inputs":[{"internalType":"address","name":"account","type":"address"}],"name":"AddressInsufficientBalance","type":"error"},{"inputs":[],"name":"EnforcedPause","type":"error"},{"inputs":[],"name":"ExpectedPause","type":"error"},{"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"OwnableInvalidOwner","type":"error"},{"inputs":[{"internalType":"address","name":"account","type":"address"}],"name":"OwnableUnauthorizedAccount","type":"error"},{"inputs":[],"name":"ReentrancyGuardReentrantCall","type":"error"},{"inputs":[{"internalType":"address","name":"token","type":"address"}],"name":"SafeERC20FailedOperation","type":"error"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"user","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"Deposited","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"user","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"EmergencyWithdrawal","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"previousOwner","type":"address"},{"indexed":true,"internalType":"address","name":"newOwner","type":"address"}],"name":"OwnershipTransferred","type":"event"},{"anonymous":false,"inputs":[{"indexed":false,"internalType":"address","name":"account","type":"address"}],"name":"Paused","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"user","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"RewardsClaimed","type":"event"},{"anonymous":false,"inputs":[{"indexed":false,"internalType":"address","name":"account","type":"address"}],"name":"Unpaused","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"user","type":"address"},{"indexed":false,"internalType":"uint256","name":"amount","type":"uint256"}],"name":"Withdrawn","type":"event"},{"inputs":[],"name":"REWARD_RATE_PER_ETH_PER_SECOND","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"uint256","name":"_minAmountOut","type":"uint256"}],"name":"claimRewards","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"deposit","outputs":[],"stateMutability":"payable","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"deposits","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"emergencyWithdraw","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"uint256","name":"_amount","type":"uint256"}],"name":"fundContract","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"_user","type":"address"}],"name":"getPendingRewards","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"lastUpdateTime","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"owner","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"pause","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"paused","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"portfolioToken","outputs":[{"internalType":"contract IERC20","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"renounceOwnership","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"rewards","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"totalDeposits","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"newOwner","type":"address"}],"name":"transferOwnership","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"unpause","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"uint256","name":"_amount","type":"uint256"}],"name":"withdraw","outputs":[],"stateMutability":"nonpayable","type":"function"},{"stateMutability":"payable","type":"receive"}];
+    const pftTokenAddress = '0xF905d94521C77508Ba66E50954c15462b9423a33';
+    const pftTokenAbi = [{"inputs":[{"internalType":"address","name":"initialOwner","type":"address"}],"stateMutability":"nonpayable","type":"constructor"},{"inputs":[{"internalType":"address","name":"spender","type":"address"},{"internalType":"uint256","name":"allowance","type":"uint256"},{"internalType":"uint256","name":"needed","type":"uint256"}],"name":"ERC20InsufficientAllowance","type":"error"},{"inputs":[{"internalType":"address","name":"sender","type":"address"},{"internalType":"uint256","name":"balance","type":"uint256"},{"internalType":"uint256","name":"needed","type":"uint256"}],"name":"ERC20InsufficientBalance","type":"error"},{"inputs":[{"internalType":"address","name":"approver","type":"address"}],"name":"ERC20InvalidApprover","type":"error"},{"inputs":[{"internalType":"address","name":"receiver","type":"address"}],"name":"ERC20InvalidReceiver","type":"error"},{"inputs":[{"internalType":"address","name":"sender","type":"address"}],"name":"ERC20InvalidSender","type":"error"},{"inputs":[{"internalType":"address","name":"spender","type":"address"}],"name":"ERC20InvalidSpender","type":"error"},{"inputs":[{"internalType":"address","name":"owner","type":"address"}],"name":"OwnableInvalidOwner","type":"error"},{"inputs":[{"internalType":"address","name":"account","type":"address"}],"name":"OwnableUnauthorizedAccount","type":"error"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"spender","type":"address"},{"indexed":false,"internalType":"uint256","name":"value","type":"uint256"}],"name":"Approval","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"previousOwner","type":"address"},{"indexed":true,"internalType":"address","name":"newOwner","type":"address"}],"name":"OwnershipTransferred","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"from","type":"address"},{"indexed":true,"internalType":"address","name":"to","type":"address"},{"indexed":false,"internalType":"uint256","name":"value","type":"uint256"}],"name":"Transfer","type":"event"},{"inputs":[{"internalType":"address","name":"owner","type":"address"},{"internalType":"address","name":"spender","type":"address"}],"name":"allowance","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"spender","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"approve","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"account","type":"address"}],"name":"balanceOf","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"decimals","outputs":[{"internalType":"uint8","name":"","type":"uint8"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"name","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"owner","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"renounceOwnership","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[],"name":"symbol","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"totalSupply","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"transfer","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"transferFrom","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"newOwner","type":"address"}],"name":"transferOwnership","outputs":[],"stateMutability":"nonpayable","type":"function"}];
+
+    const ARBITRUM_CHAIN_ID = '0xa4b1'; // 42161 in hex
+
+    let provider, signer, userAddress, minerContract, pftTokenContract;
+
+    async function connectWallet() {
+        if (typeof window.ethereum === 'undefined') {
+            updateStatus('Please install MetaMask!', 'error');
+            return;
+        }
+
+        try {
+            updateStatus('Connecting...', 'loading');
+            await window.ethereum.request({ method: 'eth_requestAccounts' });
+            
+            provider = new ethers.providers.Web3Provider(window.ethereum);
+            
+            if (!(await checkAndSwitchNetwork())) return;
+
+            signer = provider.getSigner();
+            userAddress = await signer.getAddress();
+
+            minerContract = new ethers.Contract(minerAddress, minerAbi, signer);
+            pftTokenContract = new ethers.Contract(pftTokenAddress, pftTokenAbi, signer);
+
+            dappInterface.classList.remove('hidden');
+            connectButton.textContent = 'Wallet Connected';
+            connectButton.disabled = true;
+            connectionStatus.textContent = '';
+            
+            await updateUI();
+
+        } catch (error) {
+            console.error(error);
+            updateStatus(`Connection failed: ${error.message}`, 'error');
+        }
+    }
+
+    async function checkAndSwitchNetwork() {
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        if (chainId === ARBITRUM_CHAIN_ID) {
+            return true;
+        }
+
+        updateStatus('Wrong network. Please switch to Arbitrum.', 'error');
+        try {
+            await window.ethereum.request({
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: ARBITRUM_CHAIN_ID }],
+            });
+            // Re-initialize provider and signer after network switch
+             provider = new ethers.providers.Web3Provider(window.ethereum);
+            return true;
+        } catch (switchError) {
+            // This error code indicates that the chain has not been added to MetaMask.
+            if (switchError.code === 4902) {
+                try {
+                    await window.ethereum.request({
+                        method: 'wallet_addEthereumChain',
+                        params: [{
+                            chainId: ARBITRUM_CHAIN_ID,
+                            chainName: 'Arbitrum One',
+                            rpcUrls: ['https://arb1.arbitrum.io/rpc'],
+                            nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+                            blockExplorerUrls: ['https://arbiscan.io']
+                        }],
+                    });
+                     provider = new ethers.providers.Web3Provider(window.ethereum);
+                    return true;
+                } catch (addError) {
+                    console.error('Failed to add Arbitrum network:', addError);
+                    updateStatus('Failed to add Arbitrum network.', 'error');
+                    return false;
+                }
+            }
+            console.error('Failed to switch network:', switchError);
+            updateStatus('Failed to switch to Arbitrum network.', 'error');
+            return false;
+        }
+    }
+
+    async function updateUI() {
+        if (!signer) return;
+        try {
+            // Wallet Info
+            userAddressEl.textContent = `${userAddress.substring(0, 6)}...${userAddress.substring(userAddress.length - 4)}`;
+            userAddressEl.title = userAddress;
+
+            const ethBal = await signer.getBalance();
+            ethBalanceEl.textContent = parseFloat(ethers.utils.formatEther(ethBal)).toFixed(4);
+            
+            const pftBal = await pftTokenContract.balanceOf(userAddress);
+            pftBalanceEl.textContent = parseFloat(ethers.utils.formatEther(pftBal)).toFixed(2);
+
+            // Miner Stats
+            const totalDep = await minerContract.totalDeposits();
+            totalDepositsEl.textContent = parseFloat(ethers.utils.formatEther(totalDep)).toFixed(4) + ' ETH';
+
+            const userDep = await minerContract.deposits(userAddress);
+            userDepositEl.textContent = parseFloat(ethers.utils.formatEther(userDep)).toFixed(4) + ' ETH';
+
+            const pendingRew = await minerContract.getPendingRewards(userAddress);
+            pendingRewardsEl.textContent = parseFloat(ethers.utils.formatEther(pendingRew)).toFixed(2) + ' PFT';
+            
+        } catch (error) {
+            console.error("Error updating UI:", error);
+            updateStatus('Error fetching data.', 'error');
+        }
+    }
+
+    function updateStatus(message, type = 'info') {
+        statusMessage.textContent = message;
+        statusMessage.classList.remove('text-green-400', 'text-red-400', 'text-yellow-400');
+        if (type === 'success') {
+            statusMessage.classList.add('text-green-400');
+        } else if (type === 'error') {
+            statusMessage.classList.add('text-red-400');
+        } else {
+             statusMessage.classList.add('text-yellow-400');
+        }
+
+        if(type === 'success' || type === 'error'){
+            setTimeout(() => statusMessage.textContent = '', 5000);
+        }
+    }
+
+    async function handleDeposit() {
+        if (!signer) return;
+        const amount = depositAmountInput.value;
+        if (!amount || isNaN(amount) || amount <= 0) {
+            updateStatus('Please enter a valid amount to deposit.', 'error');
+            return;
+        }
+        
+        try {
+            const weiAmount = ethers.utils.parseEther(amount);
+            updateStatus('Sending deposit transaction...', 'loading');
+            const tx = await minerContract.deposit({ value: weiAmount });
+            updateStatus('Waiting for confirmation...', 'loading');
+            await tx.wait();
+            updateStatus('Deposit successful!', 'success');
+            depositAmountInput.value = '';
+            await updateUI();
+        } catch (error) {
+            console.error("Deposit failed:", error);
+            updateStatus(error.reason || 'Deposit failed.', 'error');
+        }
+    }
+
+    async function handleWithdraw() {
+        if (!signer) return;
+        const amount = withdrawAmountInput.value;
+        if (!amount || isNaN(amount) || amount <= 0) {
+            updateStatus('Please enter a valid amount to withdraw.', 'error');
+            return;
+        }
+        
+        try {
+            const weiAmount = ethers.utils.parseEther(amount);
+            updateStatus('Sending withdraw transaction...', 'loading');
+            const tx = await minerContract.withdraw(weiAmount);
+            updateStatus('Waiting for confirmation...', 'loading');
+            await tx.wait();
+            updateStatus('Withdrawal successful!', 'success');
+            withdrawAmountInput.value = '';
+            await updateUI();
+        } catch (error) {
+            console.error("Withdrawal failed:", error);
+            updateStatus(error.reason || 'Withdrawal failed.', 'error');
+        }
+    }
+    
+    async function handleClaim() {
+        if (!signer) return;
+        const minAmount = claimMinAmountInput.value || "0";
+         if (isNaN(minAmount) || minAmount < 0) {
+            updateStatus('Please enter a valid minimum amount.', 'error');
+            return;
+        }
+
+        try {
+            const weiAmount = ethers.utils.parseEther(minAmount);
+            updateStatus('Sending claim transaction...', 'loading');
+            const tx = await minerContract.claimRewards(weiAmount);
+            updateStatus('Waiting for confirmation...', 'loading');
+            await tx.wait();
+            updateStatus('Rewards claimed successfully!', 'success');
+            claimMinAmountInput.value = '';
+            await updateUI();
+        } catch (error) {
+            console.error("Claim failed:", error);
+            updateStatus(error.reason || 'Claim failed.', 'error');
+        }
+    }
+
+    async function handleEmergencyWithdraw() {
+        if (!signer) return;
+
+        // A simple confirmation to prevent accidental clicks
+        if (!confirm('Are you sure you want to perform an emergency withdrawal? You will forfeit all pending rewards.')) {
+            return;
+        }
+
+        try {
+            updateStatus('Sending emergency withdraw transaction...', 'loading');
+            const tx = await minerContract.emergencyWithdraw();
+            updateStatus('Waiting for confirmation...', 'loading');
+            await tx.wait();
+            updateStatus('Emergency withdrawal successful!', 'success');
+            await updateUI();
+        } catch (error) {
+            console.error("Emergency withdrawal failed:", error);
+            updateStatus(error.reason || 'Emergency withdrawal failed.', 'error');
+        }
+    }
+
+
+    // Event Listeners
+    connectButton.addEventListener('click', connectWallet);
+    depositButton.addEventListener('click', handleDeposit);
+    withdrawButton.addEventListener('click', handleWithdraw);
+    claimButton.addEventListener('click', handleClaim);
+    emergencyButton.addEventListener('click', handleEmergencyWithdraw);
+    
+    window.addEventListener('load', () => {
+        // Handle wallet events
+        if (window.ethereum) {
+            window.ethereum.on('accountsChanged', (accounts) => {
+                if (accounts.length > 0) {
+                    connectWallet(); // Reconnect or refresh UI
+                } else {
+                    // Handle disconnection
+                    dappInterface.classList.add('hidden');
+                    connectButton.textContent = 'Connect Wallet';
+                    connectButton.disabled = false;
+                    updateStatus('Wallet disconnected.', 'error');
+                }
+            });
+
+            window.ethereum.on('chainChanged', (_chainId) => {
+                // Reload the page to ensure correct network state
+                window.location.reload();
+            });
+        }
+    });
+
+</script>
+</body>
+</html>
