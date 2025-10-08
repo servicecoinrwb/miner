@@ -64,7 +64,7 @@
                 <!-- Miner Stats -->
                 <div class="border-t border-gray-700 pt-6">
                      <h2 class="text-xl font-semibold text-center mb-4">Miner Statistics</h2>
-                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
                         <div class="bg-gray-900/50 p-4 rounded-lg">
                             <h3 class="text-gray-400 text-sm font-medium">Total ETH in Miner</h3>
                             <p id="totalDeposits" class="font-mono text-lg font-semibold">-</p>
@@ -76,6 +76,10 @@
                         <div class="bg-gray-900/50 p-4 rounded-lg">
                             <h3 class="text-gray-400 text-sm font-medium">Your Pending PFT</h3>
                             <p id="pendingRewards" class="font-mono text-lg font-semibold">-</p>
+                        </div>
+                        <div class="bg-gray-900/50 p-4 rounded-lg">
+                            <h3 class="text-gray-400 text-sm font-medium">Daily Reward Rate</h3>
+                            <p id="rewardRate" class="font-mono text-lg font-semibold">-</p>
                         </div>
                     </div>
                 </div>
@@ -136,6 +140,7 @@
     const totalDepositsEl = document.getElementById('totalDeposits');
     const userDepositEl = document.getElementById('userDeposit');
     const pendingRewardsEl = document.getElementById('pendingRewards');
+    const rewardRateEl = document.getElementById('rewardRate');
     
     // Action buttons and inputs
     const depositButton = document.getElementById('depositButton');
@@ -254,6 +259,11 @@
 
             const pendingRew = await minerContract.getPendingRewards(userAddress);
             pendingRewardsEl.textContent = parseFloat(ethers.utils.formatEther(pendingRew)).toFixed(2) + ' PFT';
+
+            // Calculate and display reward rate
+            const ratePerSecond = await minerContract.REWARD_RATE_PER_ETH_PER_SECOND();
+            const dailyRate = ratePerSecond.mul(86400); // Multiply BigNumber by seconds in a day
+            rewardRateEl.textContent = `${parseFloat(ethers.utils.formatEther(dailyRate)).toFixed(2)} PFT / ETH`;
             
         } catch (error) {
             console.error("Error updating UI:", error);
@@ -400,3 +410,4 @@
 </script>
 </body>
 </html>
+
